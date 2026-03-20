@@ -126,6 +126,17 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('adminReset', () => {
+    if (socket.id !== gameState.hostId) return;
+    for (const key in players) {
+      delete players[key];
+    }
+    gameState.currentQuestionIndex = -1;
+    gameState.phase = GAME_PHASES.WAITING;
+    io.emit('leaderboardUpdate', calculateLeaderboard());
+    io.emit('gameStateUpdate', getClientGameState());
+  });
+
   socket.on('submitAnswer', (answer) => {
     const player = players[socket.id];
     if (!player || player.hasAnsweredThisRound || gameState.phase !== GAME_PHASES.QUESTION) return;

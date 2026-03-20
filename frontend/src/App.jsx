@@ -66,6 +66,11 @@ function App() {
   const onStart = () => socket.emit('adminStart');
   const onNext = () => socket.emit('adminNext');
   const onReveal = () => socket.emit('adminReveal');
+  const onReset = () => {
+    if (window.confirm("¿Estás seguro de que deseas eliminar a todos los jugadores y reiniciar el torneo?")) {
+      socket.emit('adminReset');
+    }
+  };
 
   // Player actions
   const submitAnswer = (answer) => {
@@ -107,6 +112,7 @@ function App() {
               onStart={onStart} 
               onNext={onNext}
               onReveal={onReveal}
+              onReset={onReset}
             />
           )}
 

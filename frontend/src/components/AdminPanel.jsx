@@ -1,6 +1,6 @@
-import { Users, Play, SkipForward } from 'lucide-react';
+import { Users, Play, SkipForward, RefreshCw } from 'lucide-react';
 
-export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal }) {
+export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal, onReset }) {
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
 
@@ -16,9 +16,17 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
           <span className="bg-stitchOrange w-3 h-8 rounded-sm block"></span>
           Panel de Control - Host
         </h2>
-        <div className="bg-white/5 border border-white/10 px-4 py-2 rounded-lg flex items-center gap-2 text-sm text-gray-400">
-          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-          Conectado
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={onReset}
+            className="text-red-400 hover:text-red-300 flex items-center gap-2 text-sm font-bold bg-white/5 px-3 py-1.5 rounded-lg border border-red-500/20"
+          >
+            <RefreshCw size={14} /> Resetear Jugadores
+          </button>
+          <div className="bg-white/5 border border-white/10 px-4 py-2 rounded-lg flex items-center gap-2 text-sm text-gray-400">
+            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+            Conectado
+          </div>
         </div>
       </div>
 
