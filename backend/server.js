@@ -1,0 +1,183 @@
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+const fs = require('fs');
+const csv = require('csv-parser');
+const path = require('path');
+const { generateQuestionPayload, calculateScore } = require('./gameLogic');
+
+const app = express();
+app.use(cors());
+
+// Serve static files from the React frontend app
+const frontendDistPath = path.join(__dirname, '../frontend/dist');
+app.use(express.static(frontendDistPath));
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+});
+
+let questions = [];
+const CSV_PATH = path.join(__dirname, 'data.csv');
+
+fs.createReadStream(CSV_PATH)
+  .pipe(csv())
+  .on('data', (data) => questions.push(data))
+  .on('end', () => console.log(`Loaded ${questions.length} questions from CSV.`));
+
+const GAME_PHASES = {
+  WAITING: 'WAITING',
+  QUESTION: 'QUESTION',
+  REVEAL: 'REVEAL',
+  END: 'END'
+};
+
+const gameState = {
+  phase: GAME_PHASES.WAITING,
+  currentQuestionIndex: -1,
+  currentQuestion: null,
+  questionPayload: null,
+  startTime: 0,
+  hostId: null,
+};
+
+const players = {}; 
+// players[socketId] = { id, name, uni, faculty, score, streak, hasAnsweredThisRound }
+
+io.on('connection', (socket) => {
+  console.log('User connected:', socket.id);
+
+  // Send initial state
+  socket.emit('gameStateUpdate', {
+    ...gameState, 
+    currentQuestion: null // Hide the actual correct answer from players
+  });
+  socket.emit('leaderboardUpdate', calculateLeaderboard());
+
+  socket.on('adminConnect', () => {
+    gameState.hostId = socket.id;
+    console.log('Admin connected:', socket.id);
+  });
+
+  socket.on('playerJoin', (data) => {
+    const { name, uni, faculty, sessionId } = data;
+    // Simple session resume logic could go here based on sessionId
+    players[socket.id] = {
+      id: socket.id,
+      sessionId,
+      name,
+      uni,
+      faculty,
+      score: 0,
+      streak: 0,
+      hasAnsweredThisRound: false,
+    };
+    console.log('Player joined:', data);
+    io.emit('leaderboardUpdate', calculateLeaderboard());
+  });
+
+  socket.on('adminStart', () => {
+    if (socket.id !== gameState.hostId) return;
+    gameState.currentQuestionIndex = -1;
+    gameState.phase = GAME_PHASES.WAITING;
+    io.emit('gameStateUpdate', getClientGameState());
+  });
+
+  socket.on('adminNext', () => {
+    if (socket.id !== gameState.hostId) return;
+    gameState.currentQuestionIndex++;
+    
+    if (gameState.currentQuestionIndex >= questions.length) {
+      gameState.phase = GAME_PHASES.END;
+      io.emit('gameStateUpdate', getClientGameState());
+      return;
+    }
+
+    gameState.currentQuestion = questions[gameState.currentQuestionIndex];
+    gameState.questionPayload = generateQuestionPayload(gameState.currentQuestion, questions);
+    gameState.phase = GAME_PHASES.QUESTION;
+    gameState.startTime = Date.now();
+    
+    // Reset player answer status
+    Object.values(players).forEach(p => p.hasAnsweredThisRound = false);
+
+    io.emit('gameStateUpdate', getClientGameState());
+
+    // Auto-reveal after 20 seconds
+    setTimeout(() => {
+      // check if it's still the same question phase
+      if (gameState.phase === GAME_PHASES.QUESTION && gameState.currentQuestion.phrase === questions[gameState.currentQuestionIndex].phrase) {
+        gameState.phase = GAME_PHASES.REVEAL;
+        io.emit('gameStateUpdate', getClientGameState());
+      }
+    }, 20000);
+  });
+  
+  socket.on('adminReveal', () => {
+    if (socket.id !== gameState.hostId) return;
+    if (gameState.phase === GAME_PHASES.QUESTION) {
+      gameState.phase = GAME_PHASES.REVEAL;
+      io.emit('gameStateUpdate', getClientGameState());
+    }
+  });
+
+  socket.on('submitAnswer', (answer) => {
+    const player = players[socket.id];
+    if (!player || player.hasAnsweredThisRound || gameState.phase !== GAME_PHASES.QUESTION) return;
+
+    player.hasAnsweredThisRound = true;
+    const timeMs = Date.now() - gameState.startTime;
+    const isCorrect = answer === gameState.currentQuestion['Traducción simple'];
+    
+    const { points, streak } = calculateScore(timeMs, isCorrect, player.streak);
+    player.score += points;
+    player.streak = streak;
+
+    socket.emit('answerResult', { isCorrect, points, streak });
+    io.emit('leaderboardUpdate', calculateLeaderboard());
+  });
+
+  socket.on('disconnect', () => {
+    console.log('User disconnected:', socket.id);
+    if (socket.id === gameState.hostId) {
+      gameState.hostId = null;
+    }
+  });
+
+  function getClientGameState() {
+    return {
+      phase: gameState.phase,
+      questionPayload: gameState.questionPayload,
+      startTime: gameState.startTime,
+      correctAnswer: gameState.phase === GAME_PHASES.REVEAL ? gameState.currentQuestion['Traducción simple'] : null,
+      theNakedTruth: gameState.phase === GAME_PHASES.REVEAL ? gameState.currentQuestion['La verdad desnuda'] : null,
+    };
+  }
+
+  function calculateLeaderboard() {
+    const playerList = Object.values(players);
+    const top5 = [...playerList].sort((a, b) => b.score - a.score).slice(0, 5);
+    
+    const uniScores = {};
+    playerList.forEach(p => {
+      if (!uniScores[p.uni]) uniScores[p.uni] = 0;
+      uniScores[p.uni] += p.score;
+    });
+
+    return { top5, uniScores };
+  }
+});
+
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/dist/index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log(`Server listening on port ${PORT}`);
+});

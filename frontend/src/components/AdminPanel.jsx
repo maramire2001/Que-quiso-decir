@@ -1,0 +1,113 @@
+import { Users, Play, SkipForward } from 'lucide-react';
+
+export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal }) {
+  const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
+  const isQuestion = gameState.phase === 'QUESTION';
+
+  const formatTime = (ms) => {
+    if (!ms) return "0s";
+    return Math.floor((20000 - (Date.now() - ms)) / 1000) + "s";
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto space-y-6">
+      <div className="flex justify-between items-center mb-8">
+        <h2 className="text-3xl font-serif font-bold text-white flex items-center gap-3">
+          <span className="bg-stitchOrange w-3 h-8 rounded-sm block"></span>
+          Panel de Control - Host
+        </h2>
+        <div className="bg-white/5 border border-white/10 px-4 py-2 rounded-lg flex items-center gap-2 text-sm text-gray-400">
+          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+          Conectado
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* State Control Panel */}
+        <div className="col-span-1 lg:col-span-2 space-y-6">
+          <div className="glass-panel p-6 rounded-2xl border-l-4 border-l-stitchOrange">
+            <h3 className="text-xl font-bold mb-2">Estado Actual: <span className="text-stitchOrange">{gameState.phase}</span></h3>
+            
+            {gameState.phase === 'QUESTION' && (
+              <div className="my-4 bg-white/5 p-4 rounded-lg">
+                <p className="text-sm text-gray-400 mb-1">Frase Activa:</p>
+                <p className="text-lg font-serif italic">"{gameState.questionPayload?.phrase}"</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-4 mt-6">
+              {isWaiting ? (
+                <button 
+                  onClick={onStart}
+                  className="flex items-center gap-2 bg-stitchOrange hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold transition-transform active:scale-95 glow-orange"
+                >
+                  <Play size={20} />
+                  Iniciar Torneo
+                </button>
+              ) : (
+                <button 
+                  onClick={onNext}
+                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/10 px-6 py-3 rounded-xl font-bold transition-transform active:scale-95 text-white"
+                >
+                  <SkipForward size={20} />
+                  Siguiente Frase / 20s
+                </button>
+              )}
+              
+              {isQuestion && (
+                 <button 
+                 onClick={onReveal}
+                 className="flex items-center gap-2 bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/50 text-purple-200 px-6 py-3 rounded-xl font-bold transition-transform active:scale-95"
+               >
+                 Revelar Respuesta (Forzar)
+               </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Heatmap/Stats */}
+        <div className="col-span-1">
+          <div className="glass-panel p-6 rounded-2xl h-full flex flex-col">
+            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+              <Users size={18} className="text-stitchOrange" /> Mapa de Calor Universitario
+            </h3>
+            
+            <div className="flex-1 space-y-4 overflow-y-auto pr-2">
+              {leaderboard?.uniScores && Object.keys(leaderboard.uniScores).length > 0 ? (
+                Object.entries(leaderboard.uniScores)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([uni, score], index) => {
+                    // Calculate visual bar width relative to the first place
+                    const maxScore = Math.max(...Object.values(leaderboard.uniScores));
+                    const widthPercent = maxScore > 0 ? (score / maxScore) * 100 : 0;
+                    
+                    return (
+                      <div key={uni} className="w-full">
+                         <div className="flex justify-between text-xs mb-1 text-gray-300">
+                           <span className="truncate pr-2">{uni}</span>
+                           <span className="font-bold text-stitchOrange">{score} pts</span>
+                         </div>
+                         <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                           <div 
+                             className="h-full bg-gradient-to-r from-orange-600 to-stitchOrange rounded-full transition-all duration-1000"
+                             style={{ width: `${widthPercent}%` }}
+                           ></div>
+                         </div>
+                      </div>
+                    )
+                  })
+              ) : (
+                <div className="h-full flex items-center justify-center text-gray-500 text-sm italic">
+                  Esperando jugadores...
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}

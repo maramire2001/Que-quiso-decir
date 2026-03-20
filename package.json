@@ -1,0 +1,9 @@
+{
+  "name": "que-quiso-decir",
+  "version": "1.0.0",
+  "description": "Deployment configuration for Render/Railway",
+  "scripts": {
+    "build": "cd frontend && npm install && npm run build && cd ../backend && npm install",
+    "start": "node backend/server.js"
+  }
+}

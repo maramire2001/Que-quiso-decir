@@ -1,0 +1,101 @@
+import { useState } from 'react';
+
+const UNIVERSITIES = [
+  "Universidad Autónoma",
+  "Universidad Nacional",
+  "Pontificia Universidad",
+  "Instituto Tecnológico",
+  "Otra"
+];
+
+export default function StartScreen({ onJoin, onAdminLogin }) {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [uni, setUni] = useState(UNIVERSITIES[0]);
+  const [faculty, setFaculty] = useState('');
+  const [step, setStep] = useState(1); // 1 = code, 2 = registration
+
+  const handleCodeSubmit = (e) => {
+    e.preventDefault();
+    if (code === 'ADMIN2026') {
+      onAdminLogin();
+      return;
+    }
+    if (code.trim().length > 0) {
+      setStep(2);
+    }
+  };
+
+  const handleRegister = (e) => {
+    e.preventDefault();
+    if (name && uni && faculty) {
+      onJoin({ name, uni, faculty });
+    }
+  };
+
+  return (
+    <div className="w-full max-w-md mx-auto relative group">
+      <div className="absolute -inset-1 bg-gradient-to-r from-stitchOrange to-orange-400 rounded-2xl blur opacity-25 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
+      <div className="glass-panel p-8 rounded-2xl relative">
+        <h2 className="text-3xl font-serif text-center mb-6 font-bold">
+          {step === 1 ? 'Ingreso al Torneo' : 'Registro de Jugador'}
+        </h2>
+        
+        {step === 1 ? (
+          <form onSubmit={handleCodeSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-400 mb-1 tracking-widest uppercase">Código de Torneo</label>
+              <input 
+                type="text" 
+                value={code} 
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                className="w-full bg-white/5 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:ring-2 focus:ring-stitchOrange transition-all text-center tracking-widest uppercase text-xl placeholder:text-gray-600 font-bold"
+                placeholder="PROYECTO_X"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full bg-stitchOrange hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-[0_0_15px_rgba(255,102,0,0.5)] active:scale-[0.98]">
+              Validar Código
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleRegister} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-400 mb-1 tracking-widest uppercase">Nickname o Nombre</label>
+              <input 
+                type="text" 
+                value={name} 
+                onChange={(e) => setName(e.target.value)}
+                className="w-full bg-white/5 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:ring-2 focus:ring-stitchOrange transition-all"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-400 mb-1 tracking-widest uppercase">Universidad / Institución</label>
+              <select 
+                value={uni}
+                onChange={(e) => setUni(e.target.value)}
+                className="w-full bg-[#111] border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:ring-2 focus:ring-stitchOrange transition-all"
+              >
+                {UNIVERSITIES.map(u => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-400 mb-1 tracking-widest uppercase">Grupo o Facultad</label>
+              <input 
+                type="text" 
+                value={faculty} 
+                onChange={(e) => setFaculty(e.target.value)}
+                className="w-full bg-white/5 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:ring-2 focus:ring-stitchOrange transition-all"
+                required
+              />
+            </div>
+            <button type="submit" className="w-full bg-stitchOrange hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-[0_0_15px_rgba(255,102,0,0.5)] active:scale-[0.98] mt-4">
+              Entrar al Lobby
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
