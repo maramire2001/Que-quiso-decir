@@ -63,7 +63,7 @@ function App() {
   };
 
   // Admin actions
-  const onStart = () => socket.emit('adminStart');
+  const onStart = () => socket.emit('adminNext');
   const onNext = () => socket.emit('adminNext');
   const onReveal = () => socket.emit('adminReveal');
   const onReset = () => {
