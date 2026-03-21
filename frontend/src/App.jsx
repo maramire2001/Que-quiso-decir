@@ -28,6 +28,22 @@ function App() {
   const [leaderboard, setLeaderboard] = useState({});
   const [playerInfo, setPlayerInfo] = useState(null);
   const [overtakeMessage, setOvertakeMessage] = useState(null);
+  const [playerStats, setPlayerStats] = useState(() => {
+    const saved = localStorage.getItem('playerStats');
+    return saved ? JSON.parse(saved) : {
+      badges: [],
+      gamesPlayed: 0,
+      maxStreak: 0,
+      perfectRounds: 0,
+      errorsInRound: 0,
+      totalCorrect: 0,
+      fastAnswers: 0,
+      sniperAnswers: 0,
+      survivorAnswers: 0,
+      dailyGames: 0,
+      lastGameDate: null,
+    };
+  });
 
   const saveStats = (newStats) => {
     setPlayerStats(newStats);
@@ -166,6 +182,7 @@ function App() {
       socket.off('gameStateUpdate', onGameStateUpdate);
       socket.off('leaderboardUpdate', onLeaderboardUpdate);
       socket.off('answerResult', onAnswerResult);
+      socket.off('universityOvertake', onUniversityOvertake);
     };
   }, []);
 
