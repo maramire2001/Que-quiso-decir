@@ -249,10 +249,11 @@ io.on('connection', (socket) => {
     if (socket.id !== gameState.hostId) return;
     const { mode, size, teams } = data;
     gameState.bracketMode = mode;
-    gameState.bracketSize = size;
+    const autoSize = getBracketSizeForMode(mode, size);
+    gameState.bracketSize = autoSize;
     gameState.bracketParticipants = createBracketParticipants(mode, size);
-    if (mode === 'teams' && teams) {
-      // Override with assigned teams
+    if (mode === 'teams' && teams && teams.length > 0) {
+      // Override with assigned teams (manual roster)
       gameState.bracketParticipants = teams.map((team, i) => ({
         id: `team_${i + 1}`,
         name: team.name,
@@ -261,6 +262,7 @@ io.on('connection', (socket) => {
         score: 0
       }));
     }
+
     // Create initial matchups
     const initialMatchups = [];
     for (let i = 0; i < gameState.bracketParticipants.length; i += 2) {
@@ -370,12 +372,52 @@ io.on('connection', (socket) => {
     return { top5, uniScores };
   }
 
+  function nearestPowerOfTwo(n) {
+    if (n <= 2) return 2;
+    return 2 ** Math.ceil(Math.log2(n));
+  }
+
+  function getBracketSizeForMode(mode, requestedSize) {
+    const playerList = Object.values(players);
+    if (requestedSize && requestedSize > 0) {
+      return requestedSize;
+    }
+
+    if (mode === 'individual') {
+      const total = playerList.length;
+      return Math.max(2, nearestPowerOfTwo(total));
+    }
+
+    if (mode === 'university') {
+      const uniGroups = {};
+      playerList.forEach(p => {
+        if (!uniGroups[p.uni]) uniGroups[p.uni] = [];
+        uniGroups[p.uni].push(p);
+      });
+      const total = Object.keys(uniGroups).length;
+      return Math.max(2, nearestPowerOfTwo(total));
+    }
+
+    if (mode === 'teams') {
+      const total = Math.max(2, playerList.length);
+      return Math.max(2, nearestPowerOfTwo(total));
+    }
+
+    return 2;
+  }
+
   function createBracketParticipants(mode, size) {
     const playerList = Object.values(players);
+    // if no players, keep empty bracket
+    if (playerList.length === 0) {
+      return [];
+    }
+
+    const effectiveSize = getBracketSizeForMode(mode, size);
     let participants = [];
 
     if (mode === 'individual') {
-      participants = playerList.slice(0, size).map(p => ({
+      participants = playerList.slice(0, effectiveSize).map(p => ({
         id: p.id,
         name: p.name,
         type: 'player',
@@ -388,23 +430,20 @@ io.on('connection', (socket) => {
         if (!uniGroups[p.uni]) uniGroups[p.uni] = [];
         uniGroups[p.uni].push(p);
       });
-      const sortedUnis = Object.entries(uniGroups)
-        .sort((a, b) => b[1].length - a[1].length)
-        .slice(0, size)
+      participants = Object.entries(uniGroups)
         .map(([uni, members]) => ({
           id: uni,
           name: uni,
           type: 'university',
           members: members.map(p => p.id),
           score: 0
-        }));
-      participants = sortedUnis;
+        }))
+        .slice(0, effectiveSize);
     } else if (mode === 'teams') {
-      // For teams, assume teams are already assigned, but for now, random groups
-      // Later, admin will assign
       const shuffled = [...playerList].sort(() => Math.random() - 0.5);
-      const teamSize = Math.ceil(playerList.length / size);
-      for (let i = 0; i < size; i++) {
+      const teamCount = effectiveSize;
+      const teamSize = Math.ceil(playerList.length / teamCount);
+      for (let i = 0; i < teamCount; i++) {
         const teamMembers = shuffled.slice(i * teamSize, (i + 1) * teamSize);
         if (teamMembers.length > 0) {
           participants.push({

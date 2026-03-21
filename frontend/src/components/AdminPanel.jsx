@@ -10,7 +10,7 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
   const [selectedCategory, setSelectedCategory] = useState('');
   const [showBracketSetup, setShowBracketSetup] = useState(false);
   const [bracketMode, setBracketMode] = useState('individual');
-  const [bracketSize, setBracketSize] = useState(4);
+  const [bracketSize, setBracketSize] = useState(0); // 0 = Auto
   const [teamAssignments, setTeamAssignments] = useState([]);
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
@@ -245,10 +245,14 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
                   onChange={(e) => setBracketSize(parseInt(e.target.value))}
                   className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white"
                 >
+                  <option value={0}>Auto (según jugadores actuales)</option>
                   <option value={4}>4 Participantes</option>
                   <option value={8}>8 Participantes</option>
                   <option value={16}>16 Participantes</option>
+                  <option value={32}>32 Participantes</option>
+                  <option value={64}>64 Participantes</option>
                 </select>
+                <p className="text-xs text-gray-400 mt-1">Si eliges Auto, el servidor ajusta al siguiente power-of-two.</p>
               </div>
               
               {bracketMode === 'teams' && (
