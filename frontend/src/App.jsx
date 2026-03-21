@@ -29,6 +29,7 @@ function App() {
   const [playerInfo, setPlayerInfo] = useState(null);
   const [overtakeMessage, setOvertakeMessage] = useState(null);
   const [bracketData, setBracketData] = useState(null);
+  const [bracketAnnouncement, setBracketAnnouncement] = useState(null);
   const [playerStats, setPlayerStats] = useState(() => {
     const saved = localStorage.getItem('playerStats');
     return saved ? JSON.parse(saved) : {
@@ -174,6 +175,32 @@ function App() {
       setBracketData(data);
     }
 
+    function playBracketSound() {
+      if (!window.AudioContext && !window.webkitAudioContext) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 880;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+      setTimeout(() => {
+        osc.stop();
+        ctx.close();
+      }, 280);
+    }
+
+    function onBracketMessage(data) {
+      setBracketAnnouncement(data.text);
+      playBracketSound();
+      setTimeout(() => setBracketAnnouncement(null), 3500);
+    }
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('gameStateUpdate', onGameStateUpdate);
@@ -181,6 +208,7 @@ function App() {
     socket.on('answerResult', onAnswerResult);
     socket.on('universityOvertake', onUniversityOvertake);
     socket.on('bracketUpdate', onBracketUpdate);
+    socket.on('bracketMessage', onBracketMessage);
 
     return () => {
       socket.off('connect', onConnect);
@@ -190,6 +218,7 @@ function App() {
       socket.off('answerResult', onAnswerResult);
       socket.off('universityOvertake', onUniversityOvertake);
       socket.off('bracketUpdate', onBracketUpdate);
+      socket.off('bracketMessage', onBracketMessage);
     };
   }, []);
 
@@ -237,6 +266,15 @@ function App() {
       {overtakeMessage && (
         <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-600 text-white px-6 py-3 rounded-full font-bold animate-bounce">
           {overtakeMessage}
+        </div>
+      )}
+
+      {bracketAnnouncement && (
+        <div className="fixed top-28 left-1/2 transform -translate-x-1/2 z-50 bg-blue-700 text-white px-6 py-3 rounded-full font-bold animate-pulse">
+          {bracketAnnouncement}
+          <audio autoPlay>
+            <source src="/triunfo.mp3" type="audio/mpeg" />
+          </audio>
         </div>
       )}
 

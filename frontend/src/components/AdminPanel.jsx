@@ -214,6 +214,9 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
       {/* Bracket Visualization */}
       {bracketData && (
         <div className="glass-panel p-6 rounded-2xl">
+          <div className="text-sm text-gray-300 mb-3">
+            Bracket: {bracketData.mode || 'N/D'} | Participantes: {bracketData.size || 0} | Ronda actual: {bracketData.currentRound + 1}
+          </div>
           <Bracket bracketData={bracketData} gameState={gameState} />
         </div>
       )}

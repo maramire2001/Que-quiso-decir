@@ -125,48 +125,112 @@ io.on('connection', (socket) => {
             matchup.winner = matchup.p1; // bye
           }
         });
-        gameState.currentBracketRound++;
+
         const winners = gameState.bracketMatchups.map(m => m.winner).filter(w => w);
-        if (winners.length > 1) {
-          const nextMatchups = [];
-          for (let i = 0; i < winners.length; i += 2) {
-            nextMatchups.push({
-              p1: winners[i],
-              p2: winners[i + 1] || null,
-              winner: null
-            });
-          }
-          gameState.bracketRounds.push(nextMatchups);
-          gameState.bracketMatchups = nextMatchups;
-        } else {
-          // Tournament end
+
+        if (winners.length === 0) {
           gameState.phase = GAME_PHASES.END;
+          io.emit('bracketMessage', { text: `Sin participantes para continuar.`, type: 'error' });
           io.emit('gameStateUpdate', getClientGameState());
           io.emit('bracketUpdate', {
             mode: gameState.bracketMode,
-            size: gameState.bracketSize,
+            size: gameState.bracketParticipants.length,
             participants: gameState.bracketParticipants,
             rounds: gameState.bracketRounds,
             currentRound: gameState.currentBracketRound
           });
           return;
         }
-        // Reset scores for next round?
-        // For now, keep cumulative
+
+        if (winners.length === 1) {
+          gameState.phase = GAME_PHASES.END;
+          io.emit('bracketMessage', { text: `¡Felicidades ${winners[0].name}! Torneo completado 🏆`, type: 'final' });
+          io.emit('gameStateUpdate', getClientGameState());
+          io.emit('bracketUpdate', {
+            mode: gameState.bracketMode,
+            size: gameState.bracketParticipants.length,
+            participants: gameState.bracketParticipants,
+            rounds: gameState.bracketRounds,
+            currentRound: gameState.currentBracketRound
+          });
+          return;
+        }
+
+        // Next round building
+        gameState.currentBracketRound++;
+        const nextMatchups = createRoundMatchups(winners);
+        gameState.bracketRounds.push(nextMatchups);
+        gameState.bracketMatchups = nextMatchups;
+
+        const roundWinners = winners.map(w => w.name).join(', ');
+        io.emit('bracketMessage', { text: `¡Avanzan: ${roundWinners}! 🎉`, type: 'round' });
+
+        gameState.questionsInRound = 0;
+        gameState.roundNumber++;
+        gameState.phase = GAME_PHASES.WAITING;
+        io.emit('bracketUpdate', {
+          mode: gameState.bracketMode,
+          size: gameState.bracketParticipants.length,
+          participants: gameState.bracketParticipants,
+          rounds: gameState.bracketRounds,
+          currentRound: gameState.currentBracketRound
+        });
+        io.emit('gameStateUpdate', getClientGameState());
+        return;
       }
+
+      // If not bracket mode, proceed with existing round reset
       gameState.questionsInRound = 0;
       gameState.roundNumber++;
       gameState.phase = GAME_PHASES.WAITING;
-      io.emit('bracketUpdate', {
-        mode: gameState.bracketMode,
-        size: gameState.bracketSize,
-        participants: gameState.bracketParticipants,
-        rounds: gameState.bracketRounds,
-        currentRound: gameState.currentBracketRound
-      });
       io.emit('gameStateUpdate', getClientGameState());
       return;
     }
+
+    gameState.questionsInRound++;
+
+    if (gameState.availableQuestionIndices.length === 0) {
+      gameState.phase = GAME_PHASES.END;
+      io.emit('gameStateUpdate', getClientGameState());
+      return;
+    }
+
+    // Select random question
+    const randomIndex = Math.floor(Math.random() * gameState.availableQuestionIndices.length);
+    gameState.currentQuestionIndex = gameState.availableQuestionIndices.splice(randomIndex, 1)[0];
+    gameState.currentQuestion = questions[gameState.currentQuestionIndex];
+    gameState.questionPayload = generateQuestionPayload(gameState.currentQuestion, questions);
+    gameState.phase = GAME_PHASES.QUESTION;
+    gameState.startTime = Date.now();
+    
+    // Reset player answer status
+    Object.values(players).forEach(p => p.hasAnsweredThisRound = false);
+
+    io.emit('gameStateUpdate', getClientGameState());
+
+    // Auto-reveal after 10 seconds
+    setTimeout(() => {
+      if (gameState.phase === GAME_PHASES.QUESTION && gameState.currentQuestion.phrase === questions[gameState.currentQuestionIndex].phrase) {
+        gameState.phase = GAME_PHASES.REVEAL;
+        gameState.multiplier = 1;
+        io.emit('gameStateUpdate', getClientGameState());
+
+        if (gameState.questionsInRound >= gameState.maxQuestionsPerRound) {
+          setTimeout(() => {
+            gameState.phase = GAME_PHASES.ROUND_END;
+            io.emit('gameStateUpdate', getClientGameState());
+          }, 5000);
+        }
+      }
+    }, 10000);
+  });
+      participants: gameState.bracketParticipants,
+      rounds: gameState.bracketRounds,
+      currentRound: gameState.currentBracketRound
+    });
+    io.emit('gameStateUpdate', getClientGameState());
+    return;
+  }
     
     gameState.questionsInRound++;
     
@@ -249,11 +313,9 @@ io.on('connection', (socket) => {
     if (socket.id !== gameState.hostId) return;
     const { mode, size, teams } = data;
     gameState.bracketMode = mode;
-    const autoSize = getBracketSizeForMode(mode, size);
-    gameState.bracketSize = autoSize;
-    gameState.bracketParticipants = createBracketParticipants(mode, size);
+    gameState.bracketSize = size > 0 ? size : null; // null = auto
+
     if (mode === 'teams' && teams && teams.length > 0) {
-      // Override with assigned teams (manual roster)
       gameState.bracketParticipants = teams.map((team, i) => ({
         id: `team_${i + 1}`,
         name: team.name,
@@ -261,23 +323,18 @@ io.on('connection', (socket) => {
         members: team.members,
         score: 0
       }));
+    } else {
+      gameState.bracketParticipants = createBracketParticipants(mode, size);
     }
 
-    // Create initial matchups
-    const initialMatchups = [];
-    for (let i = 0; i < gameState.bracketParticipants.length; i += 2) {
-      initialMatchups.push({
-        p1: gameState.bracketParticipants[i],
-        p2: gameState.bracketParticipants[i + 1] || null,
-        winner: null
-      });
-    }
-    gameState.bracketRounds = [initialMatchups];
+    // Initial matchups, soporta cualquier count
+    gameState.bracketRounds = [createRoundMatchups(gameState.bracketParticipants)];
     gameState.bracketMatchups = gameState.bracketRounds[0];
     gameState.currentBracketRound = 0;
+
     io.emit('bracketUpdate', {
       mode: gameState.bracketMode,
-      size: gameState.bracketSize,
+      size: gameState.bracketParticipants.length,
       participants: gameState.bracketParticipants,
       rounds: gameState.bracketRounds,
       currentRound: gameState.currentBracketRound
@@ -406,18 +463,28 @@ io.on('connection', (socket) => {
     return 2;
   }
 
-  function createBracketParticipants(mode, size) {
-    const playerList = Object.values(players);
-    // if no players, keep empty bracket
-    if (playerList.length === 0) {
-      return [];
+  function createRoundMatchups(participants) {
+    const shuffled = [...participants].sort(() => Math.random() - 0.5);
+    const matchups = [];
+
+    for (let i = 0; i < shuffled.length; i += 2) {
+      const p1 = shuffled[i];
+      const p2 = shuffled[i + 1] || null;
+      const matchup = { p1, p2, winner: null, bye: !p2 };
+      if (!p2) matchup.winner = p1; // bye forwards automatically
+      matchups.push(matchup);
     }
 
-    const effectiveSize = getBracketSizeForMode(mode, size);
-    let participants = [];
+    return matchups;
+  }
 
+  function createBracketParticipants(mode, size) {
+    const playerList = Object.values(players);
+    if (playerList.length === 0) return [];
+
+    let participants = [];
     if (mode === 'individual') {
-      participants = playerList.slice(0, effectiveSize).map(p => ({
+      participants = playerList.map(p => ({
         id: p.id,
         name: p.name,
         type: 'player',
@@ -430,18 +497,16 @@ io.on('connection', (socket) => {
         if (!uniGroups[p.uni]) uniGroups[p.uni] = [];
         uniGroups[p.uni].push(p);
       });
-      participants = Object.entries(uniGroups)
-        .map(([uni, members]) => ({
-          id: uni,
-          name: uni,
-          type: 'university',
-          members: members.map(p => p.id),
-          score: 0
-        }))
-        .slice(0, effectiveSize);
+      participants = Object.entries(uniGroups).map(([uni, members]) => ({
+        id: uni,
+        name: uni,
+        type: 'university',
+        members: members.map(p => p.id),
+        score: 0
+      }));
     } else if (mode === 'teams') {
+      const teamCount = size > 0 ? size : Math.max(1, playerList.length);
       const shuffled = [...playerList].sort(() => Math.random() - 0.5);
-      const teamCount = effectiveSize;
       const teamSize = Math.ceil(playerList.length / teamCount);
       for (let i = 0; i < teamCount; i++) {
         const teamMembers = shuffled.slice(i * teamSize, (i + 1) * teamSize);
@@ -456,9 +521,6 @@ io.on('connection', (socket) => {
         }
       }
     }
-
-    // Shuffle participants for seeding
-    participants = participants.sort(() => Math.random() - 0.5);
 
     return participants;
   }
