@@ -169,6 +169,14 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
         </div>
       )}
 
+      {gameState.phase === 'ROUND_END' && (
+        <div className="glass-panel p-12 rounded-3xl text-center space-y-4">
+          <h2 className="text-3xl font-sans font-bold text-stitchOrange">Fin de la Ronda {gameState.roundNumber}</h2>
+          <p className="text-gray-300">Preguntas completadas: {gameState.questionsInRound}/{gameState.maxQuestionsPerRound}</p>
+          <p className="text-gray-300">Esperando al Investigador Principal para la siguiente ronda...</p>
+        </div>
+      )}
+
       {gameState.phase === 'END' && (
         <div className="glass-panel p-12 rounded-3xl text-center space-y-4">
           <h2 className="text-3xl font-sans font-bold text-stitchOrange">Fin del Torneo</h2>

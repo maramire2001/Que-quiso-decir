@@ -35,7 +35,7 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
         {/* State Control Panel */}
         <div className="col-span-1 lg:col-span-2 space-y-6">
           <div className="glass-panel p-6 rounded-2xl border-l-4 border-l-stitchOrange">
-            <h3 className="text-xl font-bold mb-2">Estado Actual: <span className="text-stitchOrange">{gameState.phase}</span></h3>
+            <h3 className="text-xl font-bold mb-2">Estado Actual: <span className="text-stitchOrange">{gameState.phase}</span> - Ronda {gameState.roundNumber} (Pregunta {gameState.questionsInRound}/{gameState.maxQuestionsPerRound})</h3>
             
             {gameState.phase === 'QUESTION' && (
               <div className="my-4 bg-white/5 p-4 rounded-lg">

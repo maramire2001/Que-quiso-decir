@@ -1,6 +1,18 @@
 function generateQuestionPayload(question, allQuestions) {
-  // Generate 3 distractors
+  // Generate 3 distractors from the same category for more challenging options
+  const sameCategoryQuestions = allQuestions.filter(q => q['Categoría'] === question['Categoría'] && q['Traducción simple'] !== question['Traducción simple']);
+  
   const distractors = [];
+  while (distractors.length < 3 && sameCategoryQuestions.length > 0) {
+    const randomIndex = Math.floor(Math.random() * sameCategoryQuestions.length);
+    const distractorText = sameCategoryQuestions[randomIndex]['Traducción simple'];
+    if (!distractors.includes(distractorText)) {
+      distractors.push(distractorText);
+      sameCategoryQuestions.splice(randomIndex, 1); // Remove to avoid duplicates
+    }
+  }
+  
+  // If not enough from same category, fill with random
   while (distractors.length < 3) {
     const randomRow = allQuestions[Math.floor(Math.random() * allQuestions.length)];
     const distractorText = randomRow['Traducción simple'];

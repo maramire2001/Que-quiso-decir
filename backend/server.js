@@ -34,6 +34,7 @@ const GAME_PHASES = {
   WAITING: 'WAITING',
   QUESTION: 'QUESTION',
   REVEAL: 'REVEAL',
+  ROUND_END: 'ROUND_END',
   END: 'END'
 };
 
@@ -44,6 +45,9 @@ const gameState = {
   questionPayload: null,
   startTime: 0,
   hostId: null,
+  questionsInRound: 0,
+  roundNumber: 1,
+  maxQuestionsPerRound: 5,
 };
 
 const players = {}; 
@@ -84,13 +88,26 @@ io.on('connection', (socket) => {
   socket.on('adminStart', () => {
     if (socket.id !== gameState.hostId) return;
     gameState.currentQuestionIndex = -1;
+    gameState.questionsInRound = 0;
+    gameState.roundNumber = 1;
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('gameStateUpdate', getClientGameState());
   });
 
   socket.on('adminNext', () => {
     if (socket.id !== gameState.hostId) return;
+    
+    // If coming from ROUND_END, start new round
+    if (gameState.phase === GAME_PHASES.ROUND_END) {
+      gameState.questionsInRound = 0;
+      gameState.roundNumber++;
+      gameState.phase = GAME_PHASES.WAITING;
+      io.emit('gameStateUpdate', getClientGameState());
+      return;
+    }
+    
     gameState.currentQuestionIndex++;
+    gameState.questionsInRound++;
     
     if (gameState.currentQuestionIndex >= questions.length) {
       gameState.phase = GAME_PHASES.END;
@@ -114,6 +131,14 @@ io.on('connection', (socket) => {
       if (gameState.phase === GAME_PHASES.QUESTION && gameState.currentQuestion.phrase === questions[gameState.currentQuestionIndex].phrase) {
         gameState.phase = GAME_PHASES.REVEAL;
         io.emit('gameStateUpdate', getClientGameState());
+        
+        // If this was the last question in the round, go to ROUND_END
+        if (gameState.questionsInRound >= gameState.maxQuestionsPerRound) {
+          setTimeout(() => {
+            gameState.phase = GAME_PHASES.ROUND_END;
+            io.emit('gameStateUpdate', getClientGameState());
+          }, 5000); // Wait 5 seconds after reveal to show results
+        }
       }
     }, 30000);
   });
@@ -132,6 +157,8 @@ io.on('connection', (socket) => {
       delete players[key];
     }
     gameState.currentQuestionIndex = -1;
+    gameState.questionsInRound = 0;
+    gameState.roundNumber = 1;
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
@@ -167,6 +194,9 @@ io.on('connection', (socket) => {
       startTime: gameState.startTime,
       correctAnswer: gameState.phase === GAME_PHASES.REVEAL ? gameState.currentQuestion['Traducción simple'] : null,
       theNakedTruth: gameState.phase === GAME_PHASES.REVEAL ? gameState.currentQuestion['La verdad desnuda'] : null,
+      roundNumber: gameState.roundNumber,
+      questionsInRound: gameState.questionsInRound,
+      maxQuestionsPerRound: gameState.maxQuestionsPerRound,
     };
   }
 
