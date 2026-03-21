@@ -119,6 +119,10 @@ export default function StartScreen({ onJoin, onAdminLogin, unlockedBadges = [] 
         </button>
       </div>
       
+      <div className="text-center mt-6 text-xs text-gray-500 font-light">
+        Desarrollada por el Dr. Mario A. Ramírez Barajas
+      </div>
+      
       <BadgeModal isOpen={showBadges} onClose={() => setShowBadges(false)} unlockedBadges={unlockedBadges} />
     </div>
   );
