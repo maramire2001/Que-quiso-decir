@@ -205,7 +205,7 @@ io.on('connection', (socket) => {
           }, 5000); // Wait 5 seconds after reveal to show results
         }
       }
-    }, 30000);
+    }, 10000);
   });
   
   socket.on('adminReveal', () => {

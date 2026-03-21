@@ -40,11 +40,11 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
 
   const formatTime = (ms) => {
     if (!ms) return "0s";
-    return Math.floor((20000 - (Date.now() - ms)) / 1000) + "s";
+    return Math.floor((10000 - (Date.now() - ms)) / 1000) + "s";
   };
-
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6">
+    <>
+      <div className="w-full max-w-4xl mx-auto space-y-6">
       <div className="flex justify-between items-center mb-8">
         <h2 className="text-3xl font-sans font-bold text-white flex items-center gap-3">
           <span className="bg-stitchOrange w-3 h-8 rounded-sm block"></span>
@@ -107,7 +107,7 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
                   className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/10 px-6 py-3 rounded-xl font-bold transition-transform active:scale-95 text-white"
                 >
                   <SkipForward size={20} />
-                  Siguiente Frase / 20s
+                  Siguiente Frase / 10s
                 </button>
               )}
               
@@ -280,5 +280,6 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
         </div>
       )}
     </div>
+    </>
   )
 }
