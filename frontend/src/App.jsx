@@ -12,6 +12,13 @@ const BADGES = {
   lightning: { id: 'lightning', name: 'Velocidad Relámpago', description: 'Responde correctamente en menos de 3 segundos', icon: '⚡' },
   perfect: { id: 'perfect', name: 'Perfecto', description: 'Completa una ronda sin errores', icon: '💎' },
   veteran: { id: 'veteran', name: '10 Partidas', description: 'Juega 10 partidas', icon: '🏆' },
+  linguist: { id: 'linguist', name: 'Lingüista', description: '50 respuestas correctas acumuladas', icon: '📚' },
+  professor: { id: 'professor', name: 'Catedrático', description: 'Ronda perfecta 3 veces', icon: '🎓' },
+  turboNeuron: { id: 'turboNeuron', name: 'Neurona Turbo', description: '10 respuestas correctas en menos de 5 segundos', icon: '🧠' },
+  ambassador: { id: 'ambassador', name: 'Embajador', description: 'Primer lugar en leaderboard universitario', icon: '🏅' },
+  sniper: { id: 'sniper', name: 'Francotirador', description: 'Respuesta correcta en los últimos 3 segundos', icon: '🎯' },
+  survivor: { id: 'survivor', name: 'Sobreviviente', description: 'Respuesta correcta con 2 segundos o menos restantes', icon: '⏳' },
+  amnesia: { id: 'amnesia', name: 'Sin Memoria', description: 'Jugar 5 partidas en el mismo día', icon: '🕰️' },
 };
 
 function App() {
@@ -20,10 +27,7 @@ function App() {
   const [gameState, setGameState] = useState({ phase: 'WAITING' });
   const [leaderboard, setLeaderboard] = useState({});
   const [playerInfo, setPlayerInfo] = useState(null);
-  const [playerStats, setPlayerStats] = useState(() => {
-    const saved = localStorage.getItem('playerStats');
-    return saved ? JSON.parse(saved) : { badges: [], gamesPlayed: 0, maxStreak: 0, perfectRounds: 0, errorsInRound: 0 };
-  });
+  const [overtakeMessage, setOvertakeMessage] = useState(null);
 
   const saveStats = (newStats) => {
     setPlayerStats(newStats);
@@ -46,6 +50,13 @@ function App() {
       newBadges.push('lightning');
     }
 
+    if (action === 'answer' && data.isCorrect) {
+      updatedStats.totalCorrect += 1;
+      if (data.timeMs < 5000) updatedStats.fastAnswers += 1;
+      if (data.timeRemaining <= 3) updatedStats.sniperAnswers += 1;
+      if (data.timeRemaining <= 2) updatedStats.survivorAnswers += 1;
+    }
+
     if (action === 'roundEnd' && data.perfect && !playerStats.badges.includes('perfect')) {
       newBadges.push('perfect');
       updatedStats.perfectRounds += 1;
@@ -55,10 +66,51 @@ function App() {
       newBadges.push('veteran');
     }
 
+    // Nuevos badges
+    if (updatedStats.totalCorrect >= 50 && !playerStats.badges.includes('linguist')) {
+      newBadges.push('linguist');
+    }
+
+    if (updatedStats.perfectRounds >= 3 && !playerStats.badges.includes('professor')) {
+      newBadges.push('professor');
+    }
+
+    if (updatedStats.fastAnswers >= 10 && !playerStats.badges.includes('turboNeuron')) {
+      newBadges.push('turboNeuron');
+    }
+
+    if (updatedStats.sniperAnswers >= 1 && !playerStats.badges.includes('sniper')) {
+      newBadges.push('sniper');
+    }
+
+    if (updatedStats.survivorAnswers >= 1 && !playerStats.badges.includes('survivor')) {
+      newBadges.push('survivor');
+    }
+
+    if (action === 'leaderboard') {
+      const maxScore = Math.max(...Object.values(data.uniScores));
+      if (data.uniScores[data.playerUni] === maxScore && !playerStats.badges.includes('ambassador')) {
+        newBadges.push('ambassador');
+      }
+    }
+
+    // Para amnesia, check daily
+    const today = new Date().toDateString();
+    if (action === 'roundEnd') {
+      if (playerStats.lastGameDate === today) {
+        updatedStats.dailyGames += 1;
+      } else {
+        updatedStats.dailyGames = 1;
+        updatedStats.lastGameDate = today;
+      }
+      if (updatedStats.dailyGames >= 5 && !playerStats.badges.includes('amnesia')) {
+        newBadges.push('amnesia');
+      }
+    }
+
     if (newBadges.length > playerStats.badges.length) {
       updatedStats.badges = newBadges;
       saveStats(updatedStats);
-      // Podrías mostrar notificación aquí
     }
   };
 
@@ -80,11 +132,15 @@ function App() {
     }
     function onLeaderboardUpdate(data) {
       setLeaderboard(data);
+      if (playerInfo) {
+        checkBadges('leaderboard', { uniScores: data.uniScores, playerUni: playerInfo.uni });
+      }
     }
     function onAnswerResult(result) {
       setPlayerInfo(prev => {
-        const newInfo = prev ? { ...prev, score: prev.score + result.points, streak: result.streak } : prev;
-        checkBadges('answer', { isCorrect: result.isCorrect, streak: result.streak, timeMs: Date.now() - gameState.startTime });
+        const newInfo = prev ? { ...prev, score: prev.score + result.points, streak: result.streak, streakLevel: result.streakLevel } : prev;
+        const timeRemaining = 30 - (Date.now() - gameState.startTime) / 1000;
+        checkBadges('answer', { isCorrect: result.isCorrect, streak: result.streak, timeMs: Date.now() - gameState.startTime, timeRemaining });
         if (!result.isCorrect) {
           saveStats({ ...playerStats, errorsInRound: playerStats.errorsInRound + 1 });
         }
@@ -92,11 +148,17 @@ function App() {
       });
     }
 
+    function onUniversityOvertake(data) {
+      setOvertakeMessage(`${data.uni1} supera a ${data.uni2}!`);
+      setTimeout(() => setOvertakeMessage(null), 3000);
+    }
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('gameStateUpdate', onGameStateUpdate);
     socket.on('leaderboardUpdate', onLeaderboardUpdate);
     socket.on('answerResult', onAnswerResult);
+    socket.on('universityOvertake', onUniversityOvertake);
 
     return () => {
       socket.off('connect', onConnect);
@@ -146,6 +208,13 @@ function App() {
       {/* Background Decorative Elements */}
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-stitchOrange/10 blur-[120px] rounded-full pointer-events-none"></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-900/10 blur-[120px] rounded-full pointer-events-none"></div>
+
+      {/* Overtake Message */}
+      {overtakeMessage && (
+        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-600 text-white px-6 py-3 rounded-full font-bold animate-bounce">
+          {overtakeMessage}
+        </div>
+      )}
 
       <header className="w-full max-w-5xl mx-auto mb-8 sm:mb-12 flex flex-col sm:flex-row items-center justify-between gap-4 z-10">
         <h1 className="text-4xl sm:text-5xl font-sans font-bold text-center sm:text-left flex flex-col">

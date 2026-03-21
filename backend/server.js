@@ -198,13 +198,37 @@ io.on('connection', (socket) => {
     const timeMs = Date.now() - gameState.startTime;
     const isCorrect = answer === gameState.currentQuestion['Traducción simple'];
     
-    const { points, streak } = calculateScore(timeMs, isCorrect, player.streak, gameState.multiplier);
+    const { points, streak, streakLevel } = calculateScore(timeMs, isCorrect, player.streak, gameState.multiplier);
     player.score += points;
     player.streak = streak;
 
-    socket.emit('answerResult', { isCorrect, points, streak });
+    socket.emit('answerResult', { isCorrect, points, streak, streakLevel });
     io.emit('leaderboardUpdate', calculateLeaderboard());
+    
+    // Check for university overtake
+    if (isCorrect) {
+      checkUniversityOvertake(player);
+    }
   });
+
+  function checkUniversityOvertake(currentPlayer) {
+    const currentUni = currentPlayer.uni;
+    const currentScore = currentPlayer.score;
+    
+    for (const id in players) {
+      const other = players[id];
+      if (other.uni !== currentUni && other.score < currentScore) {
+        // Overtake detected
+        io.emit('universityOvertake', {
+          overtaker: currentPlayer.name,
+          overtaken: other.name,
+          uni1: currentUni,
+          uni2: other.uni
+        });
+        break; // Only one message per answer
+      }
+    }
+  }
 
   socket.on('disconnect', () => {
     console.log('User disconnected:', socket.id);

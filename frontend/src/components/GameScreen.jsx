@@ -46,8 +46,31 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
   const isReveal = gameState.phase === 'REVEAL';
   const isCorrect = isReveal && gameState.correctAnswer === selectedOption;
 
+  const getStreakDisplay = () => {
+    const level = playerInfo?.streakLevel;
+    if (!level || level === 'normal') return null;
+    
+    const displays = {
+      hot: { text: 'Caliente 🔥', class: 'border-orange-500 animate-pulse' },
+      onfire: { text: 'En Llamas 🔥🔥', class: 'border-red-500 animate-bounce' },
+      unstoppable: { text: 'Imparable ⚡', class: 'border-purple-500 animate-pulse' },
+      god: { text: 'Modo Dios 👑', class: 'border-yellow-500 animate-ping' }
+    };
+    
+    return displays[level];
+  };
+
+  const streakDisplay = getStreakDisplay();
+
   return (
-    <div className="w-full max-w-2xl mx-auto pb-12">
+    <div className={cn("w-full max-w-2xl mx-auto pb-12", streakDisplay?.class)}>
+      {streakDisplay && (
+        <div className="text-center mb-4">
+          <div className="inline-block bg-black/50 px-4 py-2 rounded-full border-2 text-white font-bold">
+            {streakDisplay.text} (x{playerInfo?.streak >= 10 ? 3 : playerInfo?.streak >= 7 ? 2.5 : playerInfo?.streak >= 5 ? 2 : 1.5})
+          </div>
+        </div>
+      )}
       {/* Player Header */}
       <div className="flex justify-between items-center mb-8 bg-white/5 border border-white/10 p-4 rounded-2xl">
         <div className="flex flex-col">
