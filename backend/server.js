@@ -144,7 +144,8 @@ io.on('connection', (socket) => {
 
         if (winners.length === 1) {
           gameState.phase = GAME_PHASES.END;
-          io.emit('bracketMessage', { text: `¡Felicidades ${winners[0].name}! Torneo completado 🏆`, type: 'final' });
+          const winnerName = winners[0]?.name || 'Ganador';
+          io.emit('bracketMessage', { text: `¡Felicidades ${winnerName}! Torneo completado 🏆`, type: 'final' });
           io.emit('gameStateUpdate', getClientGameState());
           io.emit('bracketUpdate', {
             mode: gameState.bracketMode,
