@@ -40,7 +40,7 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
             {gameState.phase === 'QUESTION' && (
               <div className="my-4 bg-white/5 p-4 rounded-lg">
                 <p className="text-sm text-gray-400 mb-1">Frase Activa:</p>
-                <p className="text-lg font-sans">"{gameState.questionPayload?.phrase}"</p>
+                <p className="text-xl font-sans">"{gameState.questionPayload?.phrase}"</p>
               </div>
             )}
 

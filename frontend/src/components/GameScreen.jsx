@@ -100,7 +100,7 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
               )}
             </div>
             
-            <h2 className="text-2xl sm:text-3xl font-sans leading-relaxed mb-6">
+            <h2 className="text-3xl sm:text-4xl font-sans leading-relaxed mb-6">
               "{gameState.questionPayload?.phrase}"
             </h2>
             
@@ -160,7 +160,7 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
                    </h3>
                    <div className="mt-4 pt-4 border-t border-white/10">
                      <p className="text-xs uppercase tracking-widest text-stitchOrange font-bold mb-2">Lo que realmente dicen (La Verdad Desnuda - explicación honesta):</p>
-                     <p className="font-sans text-gray-300 text-lg">"{gameState.theNakedTruth}"</p>
+                     <p className="font-sans text-xl">"{gameState.theNakedTruth}"</p>
                    </div>
                  </div>
                </div>

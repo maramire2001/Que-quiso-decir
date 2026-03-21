@@ -9,8 +9,8 @@ export default {
         stitchOrange: '#ff6600',
       },
       fontFamily: {
-        sans: ['"Space Grotesk"', 'sans-serif'],
-        serif: ['"Playfair Display"', 'serif'],
+        sans: ['Roboto', 'sans-serif'],
+        serif: ['Roboto', 'sans-serif'], // Cambiar también serif a sans para consistencia
       }
     },
   },
