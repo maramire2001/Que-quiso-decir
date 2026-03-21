@@ -28,7 +28,11 @@ const CSV_PATH = path.join(__dirname, 'data.csv');
 fs.createReadStream(CSV_PATH)
   .pipe(csv())
   .on('data', (data) => questions.push(data))
-  .on('end', () => console.log(`Loaded ${questions.length} questions from CSV.`));
+  .on('end', () => {
+    console.log(`Loaded ${questions.length} questions from CSV.`);
+    // Initialize available questions
+    gameState.availableQuestionIndices = [...Array(questions.length).keys()];
+  });
 
 const GAME_PHASES = {
   WAITING: 'WAITING',
@@ -48,6 +52,7 @@ const gameState = {
   questionsInRound: 0,
   roundNumber: 1,
   maxQuestionsPerRound: 5,
+  availableQuestionIndices: [], // Will be initialized after loading CSV
 };
 
 const players = {}; 
@@ -90,6 +95,7 @@ io.on('connection', (socket) => {
     gameState.currentQuestionIndex = -1;
     gameState.questionsInRound = 0;
     gameState.roundNumber = 1;
+    gameState.availableQuestionIndices = [...Array(questions.length).keys()]; // Reset to all questions
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('gameStateUpdate', getClientGameState());
   });
@@ -106,15 +112,17 @@ io.on('connection', (socket) => {
       return;
     }
     
-    gameState.currentQuestionIndex++;
     gameState.questionsInRound++;
     
-    if (gameState.currentQuestionIndex >= questions.length) {
+    if (gameState.availableQuestionIndices.length === 0) {
       gameState.phase = GAME_PHASES.END;
       io.emit('gameStateUpdate', getClientGameState());
       return;
     }
-
+    
+    // Select random question
+    const randomIndex = Math.floor(Math.random() * gameState.availableQuestionIndices.length);
+    gameState.currentQuestionIndex = gameState.availableQuestionIndices.splice(randomIndex, 1)[0];
     gameState.currentQuestion = questions[gameState.currentQuestionIndex];
     gameState.questionPayload = generateQuestionPayload(gameState.currentQuestion, questions);
     gameState.phase = GAME_PHASES.QUESTION;
@@ -159,6 +167,7 @@ io.on('connection', (socket) => {
     gameState.currentQuestionIndex = -1;
     gameState.questionsInRound = 0;
     gameState.roundNumber = 1;
+    gameState.availableQuestionIndices = [...Array(questions.length).keys()]; // Reset
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
