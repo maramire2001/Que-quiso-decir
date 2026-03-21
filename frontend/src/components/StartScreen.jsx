@@ -119,7 +119,7 @@ export default function StartScreen({ onJoin, onAdminLogin, unlockedBadges = [] 
         </button>
       </div>
       
-      <div className="text-center mt-6 text-xs text-gray-500 font-light">
+      <div className="text-center mt-6 text-sm text-gray-400 font-light">
         Desarrollada por el Dr. Mario A. Ramírez Barajas
       </div>
       
