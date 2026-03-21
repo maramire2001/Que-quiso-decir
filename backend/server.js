@@ -54,6 +54,13 @@ const gameState = {
   maxQuestionsPerRound: 5,
   availableQuestionIndices: [], // Will be initialized after loading CSV
   multiplier: 1, // For power-ups
+  // Bracket system
+  bracketMode: null, // 'individual', 'teams', 'university'
+  bracketSize: 0, // 4, 8, 16
+  bracketParticipants: [], // [{id, name, type, members, score}]
+  currentBracketRound: 0,
+  bracketMatchups: [], // current round matchups [{p1, p2, winner}]
+  bracketRounds: [], // all rounds [rounds of matchups]
 };
 
 const players = {}; 
@@ -105,11 +112,58 @@ io.on('connection', (socket) => {
   socket.on('adminNext', () => {
     if (socket.id !== gameState.hostId) return;
     
-    // If coming from ROUND_END, start new round
+    // If coming from ROUND_END, start new round or advance bracket
     if (gameState.phase === GAME_PHASES.ROUND_END) {
+      if (gameState.bracketMode) {
+        // Advance bracket
+        gameState.bracketMatchups.forEach(matchup => {
+          if (matchup.p1 && matchup.p2) {
+            const score1 = calculateParticipantScore(matchup.p1);
+            const score2 = calculateParticipantScore(matchup.p2);
+            matchup.winner = score1 > score2 ? matchup.p1 : matchup.p2;
+          } else if (matchup.p1) {
+            matchup.winner = matchup.p1; // bye
+          }
+        });
+        gameState.currentBracketRound++;
+        const winners = gameState.bracketMatchups.map(m => m.winner).filter(w => w);
+        if (winners.length > 1) {
+          const nextMatchups = [];
+          for (let i = 0; i < winners.length; i += 2) {
+            nextMatchups.push({
+              p1: winners[i],
+              p2: winners[i + 1] || null,
+              winner: null
+            });
+          }
+          gameState.bracketRounds.push(nextMatchups);
+          gameState.bracketMatchups = nextMatchups;
+        } else {
+          // Tournament end
+          gameState.phase = GAME_PHASES.END;
+          io.emit('gameStateUpdate', getClientGameState());
+          io.emit('bracketUpdate', {
+            mode: gameState.bracketMode,
+            size: gameState.bracketSize,
+            participants: gameState.bracketParticipants,
+            rounds: gameState.bracketRounds,
+            currentRound: gameState.currentBracketRound
+          });
+          return;
+        }
+        // Reset scores for next round?
+        // For now, keep cumulative
+      }
       gameState.questionsInRound = 0;
       gameState.roundNumber++;
       gameState.phase = GAME_PHASES.WAITING;
+      io.emit('bracketUpdate', {
+        mode: gameState.bracketMode,
+        size: gameState.bracketSize,
+        participants: gameState.bracketParticipants,
+        rounds: gameState.bracketRounds,
+        currentRound: gameState.currentBracketRound
+      });
       io.emit('gameStateUpdate', getClientGameState());
       return;
     }
@@ -173,8 +227,16 @@ io.on('connection', (socket) => {
     gameState.availableQuestionIndices = [...Array(questions.length).keys()]; // Reset
     gameState.multiplier = 1;
     gameState.phase = GAME_PHASES.WAITING;
+    // Reset bracket
+    gameState.bracketMode = null;
+    gameState.bracketSize = 0;
+    gameState.bracketParticipants = [];
+    gameState.currentBracketRound = 0;
+    gameState.bracketMatchups = [];
+    gameState.bracketRounds = [];
     io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
+    io.emit('bracketUpdate', null);
   });
 
   socket.on('getAllQuestions', () => {
@@ -183,11 +245,52 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('adminPowerUp', () => {
-    if (socket.id === gameState.hostId && gameState.phase === GAME_PHASES.QUESTION) {
-      gameState.multiplier = 2; // Double points for this question
-      io.emit('gameStateUpdate', getClientGameState());
+  socket.on('setBracketMode', (data) => {
+    if (socket.id !== gameState.hostId) return;
+    const { mode, size, teams } = data;
+    gameState.bracketMode = mode;
+    gameState.bracketSize = size;
+    gameState.bracketParticipants = createBracketParticipants(mode, size);
+    if (mode === 'teams' && teams) {
+      // Override with assigned teams
+      gameState.bracketParticipants = teams.map((team, i) => ({
+        id: `team_${i + 1}`,
+        name: team.name,
+        type: 'team',
+        members: team.members,
+        score: 0
+      }));
     }
+    // Create initial matchups
+    const initialMatchups = [];
+    for (let i = 0; i < gameState.bracketParticipants.length; i += 2) {
+      initialMatchups.push({
+        p1: gameState.bracketParticipants[i],
+        p2: gameState.bracketParticipants[i + 1] || null,
+        winner: null
+      });
+    }
+    gameState.bracketRounds = [initialMatchups];
+    gameState.bracketMatchups = gameState.bracketRounds[0];
+    gameState.currentBracketRound = 0;
+    io.emit('bracketUpdate', {
+      mode: gameState.bracketMode,
+      size: gameState.bracketSize,
+      participants: gameState.bracketParticipants,
+      rounds: gameState.bracketRounds,
+      currentRound: gameState.currentBracketRound
+    });
+  });
+
+  socket.on('startBracket', () => {
+    if (socket.id !== gameState.hostId || !gameState.bracketMode) return;
+    gameState.currentQuestionIndex = -1;
+    gameState.questionsInRound = 0;
+    gameState.roundNumber = 1;
+    gameState.availableQuestionIndices = [...Array(questions.length).keys()];
+    gameState.multiplier = 1;
+    gameState.phase = GAME_PHASES.WAITING;
+    io.emit('gameStateUpdate', getClientGameState());
   });
 
   socket.on('submitAnswer', (answer) => {
@@ -247,6 +350,10 @@ io.on('connection', (socket) => {
       roundNumber: gameState.roundNumber,
       questionsInRound: gameState.questionsInRound,
       maxQuestionsPerRound: gameState.maxQuestionsPerRound,
+      bracketMode: gameState.bracketMode,
+      bracketSize: gameState.bracketSize,
+      currentBracketRound: gameState.currentBracketRound,
+      bracketMatchups: gameState.bracketMatchups,
     };
   }
 
@@ -261,6 +368,68 @@ io.on('connection', (socket) => {
     });
 
     return { top5, uniScores };
+  }
+
+  function createBracketParticipants(mode, size) {
+    const playerList = Object.values(players);
+    let participants = [];
+
+    if (mode === 'individual') {
+      participants = playerList.slice(0, size).map(p => ({
+        id: p.id,
+        name: p.name,
+        type: 'player',
+        members: [p.id],
+        score: 0
+      }));
+    } else if (mode === 'university') {
+      const uniGroups = {};
+      playerList.forEach(p => {
+        if (!uniGroups[p.uni]) uniGroups[p.uni] = [];
+        uniGroups[p.uni].push(p);
+      });
+      const sortedUnis = Object.entries(uniGroups)
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, size)
+        .map(([uni, members]) => ({
+          id: uni,
+          name: uni,
+          type: 'university',
+          members: members.map(p => p.id),
+          score: 0
+        }));
+      participants = sortedUnis;
+    } else if (mode === 'teams') {
+      // For teams, assume teams are already assigned, but for now, random groups
+      // Later, admin will assign
+      const shuffled = [...playerList].sort(() => Math.random() - 0.5);
+      const teamSize = Math.ceil(playerList.length / size);
+      for (let i = 0; i < size; i++) {
+        const teamMembers = shuffled.slice(i * teamSize, (i + 1) * teamSize);
+        if (teamMembers.length > 0) {
+          participants.push({
+            id: `team_${i + 1}`,
+            name: `Equipo ${i + 1}`,
+            type: 'team',
+            members: teamMembers.map(p => p.id),
+            score: 0
+          });
+        }
+      }
+    }
+
+    // Shuffle participants for seeding
+    participants = participants.sort(() => Math.random() - 0.5);
+
+    return participants;
+  }
+
+  function calculateParticipantScore(participant) {
+    if (participant.type === 'player') {
+      return players[participant.members[0]]?.score || 0;
+    } else {
+      return participant.members.reduce((sum, pid) => sum + (players[pid]?.score || 0), 0);
+    }
   }
 });
 

@@ -1,12 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Users, Play, SkipForward, RefreshCw, Eye } from 'lucide-react';
 import { socket } from '../socket';
+import Bracket from './Bracket';
 
-export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal, onReset }) {
+export default function AdminPanel({ gameState, leaderboard, bracketData, onStart, onNext, onReveal, onReset }) {
   const [showQuestions, setShowQuestions] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [showBracketSetup, setShowBracketSetup] = useState(false);
+  const [bracketMode, setBracketMode] = useState('individual');
+  const [bracketSize, setBracketSize] = useState(4);
+  const [teamAssignments, setTeamAssignments] = useState([]);
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
 
@@ -80,13 +85,21 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
             )}
 
             <div className="flex flex-wrap gap-4 mt-6">
-              {isWaiting ? (
+              {isWaiting && bracketData ? (
                 <button 
-                  onClick={onStart}
+                  onClick={() => socket.emit('startBracket')}
                   className="flex items-center gap-2 bg-stitchOrange hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold transition-transform active:scale-95 glow-orange"
                 >
                   <Play size={20} />
-                  Iniciar Torneo
+                  Iniciar Bracket
+                </button>
+              ) : isWaiting ? (
+                <button 
+                  onClick={() => setShowBracketSetup(true)}
+                  className="flex items-center gap-2 bg-stitchOrange hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold transition-transform active:scale-95 glow-orange"
+                >
+                  <Play size={20} />
+                  Configurar Bracket
                 </button>
               ) : (
                 <button 
@@ -197,6 +210,75 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
           </div>
         </div>
       )}
+
+      {/* Bracket Visualization */}
+      {bracketData && (
+        <div className="glass-panel p-6 rounded-2xl">
+          <Bracket bracketData={bracketData} gameState={gameState} />
+        </div>
+      )}
+
+      {/* Bracket Setup Modal */}
+      {showBracketSetup && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-gray-900 p-6 rounded-2xl max-w-md w-full mx-4">
+            <h3 className="text-xl font-bold mb-4">Configurar Bracket Eliminatorio</h3>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-bold mb-2">Modo de Competencia</label>
+                <select 
+                  value={bracketMode} 
+                  onChange={(e) => setBracketMode(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white"
+                >
+                  <option value="individual">Individual</option>
+                  <option value="teams">Equipos Internos</option>
+                  <option value="university">Universitario</option>
+                </select>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-bold mb-2">Tamaño del Bracket</label>
+                <select 
+                  value={bracketSize} 
+                  onChange={(e) => setBracketSize(parseInt(e.target.value))}
+                  className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-white"
+                >
+                  <option value={4}>4 Participantes</option>
+                  <option value={8}>8 Participantes</option>
+                  <option value={16}>16 Participantes</option>
+                </select>
+              </div>
+              
+              {bracketMode === 'teams' && (
+                <div>
+                  <label className="block text-sm font-bold mb-2">Asignar Equipos</label>
+                  <p className="text-xs text-gray-400 mb-2">Los equipos se asignarán aleatoriamente por ahora.</p>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex gap-4 mt-6">
+              <button 
+                onClick={() => setShowBracketSetup(false)}
+                className="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg"
+              >
+                Cancelar
+              </button>
+              <button 
+                onClick={() => {
+                  socket.emit('setBracketMode', { mode: bracketMode, size: bracketSize });
+                  setShowBracketSetup(false);
+                }}
+                className="flex-1 bg-stitchOrange hover:bg-orange-600 text-white px-4 py-2 rounded-lg"
+              >
+                Configurar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-  );
+  )
 }

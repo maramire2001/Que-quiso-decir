@@ -28,6 +28,7 @@ function App() {
   const [leaderboard, setLeaderboard] = useState({});
   const [playerInfo, setPlayerInfo] = useState(null);
   const [overtakeMessage, setOvertakeMessage] = useState(null);
+  const [bracketData, setBracketData] = useState(null);
   const [playerStats, setPlayerStats] = useState(() => {
     const saved = localStorage.getItem('playerStats');
     return saved ? JSON.parse(saved) : {
@@ -169,12 +170,17 @@ function App() {
       setTimeout(() => setOvertakeMessage(null), 3000);
     }
 
+    function onBracketUpdate(data) {
+      setBracketData(data);
+    }
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('gameStateUpdate', onGameStateUpdate);
     socket.on('leaderboardUpdate', onLeaderboardUpdate);
     socket.on('answerResult', onAnswerResult);
     socket.on('universityOvertake', onUniversityOvertake);
+    socket.on('bracketUpdate', onBracketUpdate);
 
     return () => {
       socket.off('connect', onConnect);
@@ -183,6 +189,7 @@ function App() {
       socket.off('leaderboardUpdate', onLeaderboardUpdate);
       socket.off('answerResult', onAnswerResult);
       socket.off('universityOvertake', onUniversityOvertake);
+      socket.off('bracketUpdate', onBracketUpdate);
     };
   }, []);
 
@@ -258,6 +265,7 @@ function App() {
             <AdminPanel 
               gameState={gameState} 
               leaderboard={leaderboard}
+              bracketData={bracketData}
               onStart={onStart} 
               onNext={onNext}
               onReveal={onReveal}
