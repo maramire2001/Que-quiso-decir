@@ -1,8 +1,26 @@
-import { Users, Play, SkipForward, RefreshCw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Users, Play, SkipForward, RefreshCw, Eye } from 'lucide-react';
+import { socket } from '../socket';
 
 export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal, onReset }) {
+  const [showQuestions, setShowQuestions] = useState(false);
+  const [allQuestions, setAllQuestions] = useState([]);
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
+
+  useEffect(() => {
+    socket.on('allQuestions', (questions) => {
+      setAllQuestions(questions);
+    });
+    return () => socket.off('allQuestions');
+  }, []);
+
+  const handleViewQuestions = () => {
+    if (!showQuestions) {
+      socket.emit('getAllQuestions');
+    }
+    setShowQuestions(!showQuestions);
+  };
 
   const formatTime = (ms) => {
     if (!ms) return "0s";
@@ -16,6 +34,12 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
           <span className="bg-stitchOrange w-3 h-8 rounded-sm block"></span>
           Panel de Control - Host
         </h2>
+        <button 
+          onClick={handleViewQuestions}
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+        >
+          <Eye size={16} /> {showQuestions ? 'Ocultar' : 'Ver'} Preguntas
+        </button>
         <div className="flex items-center gap-4">
           <button 
             onClick={onReset}
@@ -116,6 +140,22 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
         </div>
 
       </div>
+
+      {showQuestions && (
+        <div className="glass-panel p-6 rounded-2xl">
+          <h3 className="text-xl font-bold mb-4">Todas las Preguntas ({allQuestions.length})</h3>
+          <div className="max-h-96 overflow-y-auto space-y-4">
+            {allQuestions.map((q, idx) => (
+              <div key={idx} className="bg-white/5 p-4 rounded-lg">
+                <p className="font-bold text-stitchOrange">Pregunta {idx + 1}:</p>
+                <p className="text-white mb-2">"{q['Frase del Investigador']}"</p>
+                <p className="text-green-400 text-sm">Respuesta: {q['Traducción simple']}</p>
+                <p className="text-gray-400 text-sm">Categoría: {q['Categoría']}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

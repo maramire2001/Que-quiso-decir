@@ -173,6 +173,12 @@ io.on('connection', (socket) => {
     io.emit('gameStateUpdate', getClientGameState());
   });
 
+  socket.on('getAllQuestions', () => {
+    if (socket.id === gameState.hostId) {
+      socket.emit('allQuestions', questions);
+    }
+  });
+
   socket.on('submitAnswer', (answer) => {
     const player = players[socket.id];
     if (!player || player.hasAnsweredThisRound || gameState.phase !== GAME_PHASES.QUESTION) return;
