@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import BadgeModal from './BadgeModal';
+import { Trophy } from 'lucide-react';
 
 const UNIVERSITIES = [
   "Universidad Autónoma",
@@ -8,12 +10,13 @@ const UNIVERSITIES = [
   "Otra"
 ];
 
-export default function StartScreen({ onJoin, onAdminLogin }) {
+export default function StartScreen({ onJoin, onAdminLogin, unlockedBadges = [] }) {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [uni, setUni] = useState(UNIVERSITIES[0]);
   const [faculty, setFaculty] = useState('');
   const [step, setStep] = useState(1); // 1 = code, 2 = registration
+  const [showBadges, setShowBadges] = useState(false);
 
   const handleCodeSubmit = (e) => {
     e.preventDefault();
@@ -107,7 +110,16 @@ export default function StartScreen({ onJoin, onAdminLogin }) {
             </button>
           </form>
         )}
+        
+        <button 
+          onClick={() => setShowBadges(true)}
+          className="w-full mt-4 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+        >
+          <Trophy size={16} /> Ver Logros ({unlockedBadges.length}/5)
+        </button>
       </div>
+      
+      <BadgeModal isOpen={showBadges} onClose={() => setShowBadges(false)} unlockedBadges={unlockedBadges} />
     </div>
   );
 }

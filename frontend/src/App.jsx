@@ -6,12 +6,61 @@ import GameScreen from './components/GameScreen';
 import Leaderboard from './components/Leaderboard';
 import { Activity } from 'lucide-react';
 
+const BADGES = {
+  firstGame: { id: 'firstGame', name: 'Primer Juego', description: 'Juega tu primera partida', icon: '🎮' },
+  streak5: { id: 'streak5', name: 'Racha de 5', description: 'Consigue 5 respuestas correctas seguidas', icon: '🔥' },
+  lightning: { id: 'lightning', name: 'Velocidad Relámpago', description: 'Responde correctamente en menos de 3 segundos', icon: '⚡' },
+  perfect: { id: 'perfect', name: 'Perfecto', description: 'Completa una ronda sin errores', icon: '💎' },
+  veteran: { id: 'veteran', name: '10 Partidas', description: 'Juega 10 partidas', icon: '🏆' },
+};
+
 function App() {
   const [isConnected, setIsConnected] = useState(socket.connected);
   const [role, setRole] = useState(null); // 'admin' or 'player'
   const [gameState, setGameState] = useState({ phase: 'WAITING' });
   const [leaderboard, setLeaderboard] = useState({});
   const [playerInfo, setPlayerInfo] = useState(null);
+  const [playerStats, setPlayerStats] = useState(() => {
+    const saved = localStorage.getItem('playerStats');
+    return saved ? JSON.parse(saved) : { badges: [], gamesPlayed: 0, maxStreak: 0, perfectRounds: 0, errorsInRound: 0 };
+  });
+
+  const saveStats = (newStats) => {
+    setPlayerStats(newStats);
+    localStorage.setItem('playerStats', JSON.stringify(newStats));
+  };
+
+  const checkBadges = (action, data = {}) => {
+    const newBadges = [...playerStats.badges];
+    let updatedStats = { ...playerStats };
+
+    if (action === 'joinGame' && !playerStats.badges.includes('firstGame')) {
+      newBadges.push('firstGame');
+    }
+
+    if (action === 'answer' && data.isCorrect && data.streak >= 5 && !playerStats.badges.includes('streak5')) {
+      newBadges.push('streak5');
+    }
+
+    if (action === 'answer' && data.isCorrect && data.timeMs < 3000 && !playerStats.badges.includes('lightning')) {
+      newBadges.push('lightning');
+    }
+
+    if (action === 'roundEnd' && data.perfect && !playerStats.badges.includes('perfect')) {
+      newBadges.push('perfect');
+      updatedStats.perfectRounds += 1;
+    }
+
+    if (action === 'roundEnd' && playerStats.gamesPlayed + 1 >= 10 && !playerStats.badges.includes('veteran')) {
+      newBadges.push('veteran');
+    }
+
+    if (newBadges.length > playerStats.badges.length) {
+      updatedStats.badges = newBadges;
+      saveStats(updatedStats);
+      // Podrías mostrar notificación aquí
+    }
+  };
 
   useEffect(() => {
     function onConnect() {
@@ -21,13 +70,26 @@ function App() {
       setIsConnected(false);
     }
     function onGameStateUpdate(state) {
+      if (state.phase === 'ROUND_END' && gameState.phase !== 'ROUND_END') {
+        // Round ended
+        const perfect = playerStats.errorsInRound === 0;
+        checkBadges('roundEnd', { perfect });
+        saveStats({ ...playerStats, gamesPlayed: playerStats.gamesPlayed + 1, errorsInRound: 0 });
+      }
       setGameState(state);
     }
     function onLeaderboardUpdate(data) {
       setLeaderboard(data);
     }
     function onAnswerResult(result) {
-      setPlayerInfo(prev => prev ? { ...prev, score: prev.score + result.points, streak: result.streak } : prev);
+      setPlayerInfo(prev => {
+        const newInfo = prev ? { ...prev, score: prev.score + result.points, streak: result.streak } : prev;
+        checkBadges('answer', { isCorrect: result.isCorrect, streak: result.streak, timeMs: Date.now() - gameState.startTime });
+        if (!result.isCorrect) {
+          saveStats({ ...playerStats, errorsInRound: playerStats.errorsInRound + 1 });
+        }
+        return newInfo;
+      });
     }
 
     socket.on('connect', onConnect);
@@ -55,6 +117,7 @@ function App() {
     setPlayerInfo(fullInfo);
     setRole('player');
     socket.emit('playerJoin', fullInfo);
+    checkBadges('joinGame');
   };
 
   const handleAdminLogin = () => {
@@ -102,7 +165,7 @@ function App() {
         {/* Main Content Area */}
         <div className="flex-1 transition-all duration-500">
           {!role && (
-            <StartScreen onJoin={handleJoin} onAdminLogin={handleAdminLogin} />
+            <StartScreen onJoin={handleJoin} onAdminLogin={handleAdminLogin} unlockedBadges={playerStats.badges} />
           )}
 
           {role === 'admin' && (
