@@ -32,19 +32,19 @@ function generateQuestionPayload(question, allQuestions) {
   };
 }
 
-function calculateScore(timeMs, isCorrect, currentStreak) {
+function calculateScore(timeMs, isCorrect, currentStreak, multiplier = 1) {
   if (!isCorrect) return { points: 0, streak: 0 };
   
   const basePoints = 100;
   // Speed bonus: max 50 points if answered in 0 ms, 0 points if answered in >= 20000 ms
-  const speedBonus = Math.max(0, Math.floor(50 * (1 - timeMs / 20000)));
+  const speedBonus = Math.max(0, Math.floor(50 * (1 - timeMs / 30000))); // Updated to 30s
   const totalRaw = basePoints + speedBonus;
   
   const newStreak = currentStreak + 1;
-  const multiplier = newStreak >= 3 ? 1.5 : 1;
+  const streakMultiplier = newStreak >= 3 ? 1.5 : 1;
   
   return {
-    points: Math.floor(totalRaw * multiplier),
+    points: Math.floor(totalRaw * streakMultiplier * multiplier),
     streak: newStreak
   };
 }

@@ -5,6 +5,8 @@ import { socket } from '../socket';
 export default function AdminPanel({ gameState, leaderboard, onStart, onNext, onReveal, onReset }) {
   const [showQuestions, setShowQuestions] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
 
@@ -21,6 +23,15 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
     }
     setShowQuestions(!showQuestions);
   };
+
+  const filteredQuestions = allQuestions.filter(q => {
+    const matchesSearch = q['Frase del Investigador'].toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          q['Traducción simple'].toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = !selectedCategory || q['Categoría'] === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+  const categories = [...new Set(allQuestions.map(q => q['Categoría']))];
 
   const formatTime = (ms) => {
     if (!ms) return "0s";
@@ -95,6 +106,14 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
                  Revelar Respuesta (Forzar)
                </button>
               )}
+              {isQuestion && (
+                <button 
+                  onClick={() => socket.emit('adminPowerUp')}
+                  className="flex items-center gap-2 bg-yellow-600/30 hover:bg-yellow-600/50 border border-yellow-500/50 text-yellow-200 px-6 py-3 rounded-xl font-bold transition-transform active:scale-95"
+                >
+                  ⚡ Power-up: Doble Puntos
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -143,9 +162,31 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
 
       {showQuestions && (
         <div className="glass-panel p-6 rounded-2xl">
-          <h3 className="text-xl font-bold mb-4">Todas las Preguntas ({allQuestions.length})</h3>
+          <h3 className="text-xl font-bold mb-4">Todas las Preguntas ({filteredQuestions.length})</h3>
+          
+          {/* Filtros */}
+          <div className="flex gap-4 mb-4">
+            <input
+              type="text"
+              placeholder="Buscar preguntas..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="flex-1 bg-white/5 border border-white/10 rounded-lg p-2 text-white placeholder-gray-400"
+            />
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="bg-white/5 border border-white/10 rounded-lg p-2 text-white"
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+          
           <div className="max-h-96 overflow-y-auto space-y-4">
-            {allQuestions.map((q, idx) => (
+            {filteredQuestions.map((q, idx) => (
               <div key={idx} className="bg-white/5 p-4 rounded-lg">
                 <p className="font-bold text-stitchOrange">Pregunta {idx + 1}:</p>
                 <p className="text-white mb-2">"{q['Frase del Investigador']}"</p>

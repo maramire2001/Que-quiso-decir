@@ -53,6 +53,7 @@ const gameState = {
   roundNumber: 1,
   maxQuestionsPerRound: 5,
   availableQuestionIndices: [], // Will be initialized after loading CSV
+  multiplier: 1, // For power-ups
 };
 
 const players = {}; 
@@ -96,6 +97,7 @@ io.on('connection', (socket) => {
     gameState.questionsInRound = 0;
     gameState.roundNumber = 1;
     gameState.availableQuestionIndices = [...Array(questions.length).keys()]; // Reset to all questions
+    gameState.multiplier = 1;
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('gameStateUpdate', getClientGameState());
   });
@@ -138,6 +140,7 @@ io.on('connection', (socket) => {
       // check if it's still the same question phase
       if (gameState.phase === GAME_PHASES.QUESTION && gameState.currentQuestion.phrase === questions[gameState.currentQuestionIndex].phrase) {
         gameState.phase = GAME_PHASES.REVEAL;
+        gameState.multiplier = 1; // Reset multiplier after reveal
         io.emit('gameStateUpdate', getClientGameState());
         
         // If this was the last question in the round, go to ROUND_END
@@ -168,6 +171,7 @@ io.on('connection', (socket) => {
     gameState.questionsInRound = 0;
     gameState.roundNumber = 1;
     gameState.availableQuestionIndices = [...Array(questions.length).keys()]; // Reset
+    gameState.multiplier = 1;
     gameState.phase = GAME_PHASES.WAITING;
     io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
@@ -179,6 +183,13 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('adminPowerUp', () => {
+    if (socket.id === gameState.hostId && gameState.phase === GAME_PHASES.QUESTION) {
+      gameState.multiplier = 2; // Double points for this question
+      io.emit('gameStateUpdate', getClientGameState());
+    }
+  });
+
   socket.on('submitAnswer', (answer) => {
     const player = players[socket.id];
     if (!player || player.hasAnsweredThisRound || gameState.phase !== GAME_PHASES.QUESTION) return;
@@ -187,7 +198,7 @@ io.on('connection', (socket) => {
     const timeMs = Date.now() - gameState.startTime;
     const isCorrect = answer === gameState.currentQuestion['Traducción simple'];
     
-    const { points, streak } = calculateScore(timeMs, isCorrect, player.streak);
+    const { points, streak } = calculateScore(timeMs, isCorrect, player.streak, gameState.multiplier);
     player.score += points;
     player.streak = streak;
 
