@@ -37,7 +37,19 @@ export default function StartScreen({ onJoin, onAdminLogin }) {
     <div className="w-full max-w-md mx-auto relative group">
       <div className="absolute -inset-1 bg-gradient-to-r from-stitchOrange to-orange-400 rounded-2xl blur opacity-25 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
       <div className="glass-panel p-8 rounded-2xl relative">
-        <h2 className="text-3xl font-serif text-center mb-6 font-bold">
+        <div className="mb-6 p-4 bg-white/5 rounded-lg">
+          <h3 className="text-lg font-sans font-bold text-stitchOrange mb-2">¿Cómo jugar?</h3>
+          <p className="text-sm text-gray-300 mb-2">
+            Traduce frases académicas complejas a términos simples. Elige la opción correcta lo más rápido posible para ganar puntos extra.
+          </p>
+          <p className="text-sm text-gray-300 mb-2">
+            <strong>Botones principales:</strong> "Validar Código" para entrar, "Entrar al Lobby" para registrarte, luego selecciona tu respuesta en la ronda.
+          </p>
+          <p className="text-sm text-gray-300">
+            <strong>La Verdad Desnuda:</strong> Una explicación honesta y directa de lo que realmente significa la frase académica.
+          </p>
+        </div>
+        <h2 className="text-3xl font-sans text-center mb-6 font-bold">
           {step === 1 ? 'Ingreso al Torneo' : 'Registro de Jugador'}
         </h2>
         

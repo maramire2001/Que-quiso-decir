@@ -70,7 +70,7 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
       {gameState.phase === 'WAITING' && (
         <div className="glass-panel p-12 rounded-3xl text-center space-y-4">
           <div className="w-16 h-16 border-4 border-stitchOrange/20 border-t-stitchOrange rounded-full animate-spin mx-auto mb-6"></div>
-          <h2 className="text-2xl font-serif font-bold">Esperando al Investigador Principal...</h2>
+          <h2 className="text-2xl font-sans font-bold">Esperando al Investigador Principal...</h2>
           <p className="text-gray-400">La próxima ronda de traducciones comenzará pronto.</p>
         </div>
       )}
@@ -100,7 +100,7 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
               )}
             </div>
             
-            <h2 className="text-2xl sm:text-3xl font-serif leading-relaxed mb-6 italic">
+            <h2 className="text-2xl sm:text-3xl font-sans leading-relaxed mb-6">
               "{gameState.questionPayload?.phrase}"
             </h2>
             
@@ -159,8 +159,8 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
                      {isCorrect ? "¡Becario del mes!" : "Presupuesto de Investigación Bajo"}
                    </h3>
                    <div className="mt-4 pt-4 border-t border-white/10">
-                     <p className="text-xs uppercase tracking-widest text-stitchOrange font-bold mb-2">Lo que realmente dicen (La Verdad Desnuda):</p>
-                     <p className="font-serif italic text-gray-300 text-lg">"{gameState.theNakedTruth}"</p>
+                     <p className="text-xs uppercase tracking-widest text-stitchOrange font-bold mb-2">Lo que realmente dicen (La Verdad Desnuda - explicación honesta):</p>
+                     <p className="font-sans text-gray-300 text-lg">"{gameState.theNakedTruth}"</p>
                    </div>
                  </div>
                </div>
@@ -171,7 +171,7 @@ export default function GameScreen({ gameState, playerInfo, submitAnswer }) {
 
       {gameState.phase === 'END' && (
         <div className="glass-panel p-12 rounded-3xl text-center space-y-4">
-          <h2 className="text-3xl font-serif font-bold text-stitchOrange">Fin del Torneo</h2>
+          <h2 className="text-3xl font-sans font-bold text-stitchOrange">Fin del Torneo</h2>
           <p className="text-gray-300">Revisa la tabla de clasificación para ver los resultados.</p>
         </div>
       )}

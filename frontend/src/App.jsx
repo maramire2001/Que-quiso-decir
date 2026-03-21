@@ -85,7 +85,7 @@ function App() {
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-900/10 blur-[120px] rounded-full pointer-events-none"></div>
 
       <header className="w-full max-w-5xl mx-auto mb-8 sm:mb-12 flex flex-col sm:flex-row items-center justify-between gap-4 z-10">
-        <h1 className="text-3xl sm:text-4xl font-serif font-bold text-center sm:text-left flex flex-col">
+        <h1 className="text-4xl sm:text-5xl font-sans font-bold text-center sm:text-left flex flex-col">
           ¿Qué quiso decir?
           <span className="text-stitchOrange text-base sm:text-lg mt-1 font-sans tracking-[0.2em] uppercase">Liga Universitaria</span>
         </h1>

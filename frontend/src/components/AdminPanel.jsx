@@ -12,7 +12,7 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
       <div className="flex justify-between items-center mb-8">
-        <h2 className="text-3xl font-serif font-bold text-white flex items-center gap-3">
+        <h2 className="text-3xl font-sans font-bold text-white flex items-center gap-3">
           <span className="bg-stitchOrange w-3 h-8 rounded-sm block"></span>
           Panel de Control - Host
         </h2>
@@ -40,7 +40,7 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
             {gameState.phase === 'QUESTION' && (
               <div className="my-4 bg-white/5 p-4 rounded-lg">
                 <p className="text-sm text-gray-400 mb-1">Frase Activa:</p>
-                <p className="text-lg font-serif italic">"{gameState.questionPayload?.phrase}"</p>
+                <p className="text-lg font-sans">"{gameState.questionPayload?.phrase}"</p>
               </div>
             )}
 
@@ -107,7 +107,7 @@ export default function AdminPanel({ gameState, leaderboard, onStart, onNext, on
                     )
                   })
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-500 text-sm italic">
+                <div className="h-full flex items-center justify-center text-gray-500 text-sm">
                   Esperando jugadores...
                 </div>
               )}

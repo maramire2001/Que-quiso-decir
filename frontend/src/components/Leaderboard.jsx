@@ -15,7 +15,7 @@ export default function Leaderboard({ leaderboardData, currentPlayerId }) {
           <Trophy size={120} />
         </div>
         
-        <h3 className="text-xl font-serif font-bold mb-6 flex items-center gap-2 relative z-10 text-stitchOrange">
+        <h3 className="text-xl font-sans font-bold mb-6 flex items-center gap-2 relative z-10 text-stitchOrange">
           <Medal size={24} /> Top 5 Investigadores
         </h3>
         
@@ -47,14 +47,14 @@ export default function Leaderboard({ leaderboardData, currentPlayerId }) {
           })}
           
           {top5.length === 0 && (
-            <p className="text-gray-500 text-center italic py-4">Sin datos de clasificación aún.</p>
+            <p className="text-gray-500 text-center py-4">Sin datos de clasificación aún.</p>
           )}
         </div>
       </div>
 
       {/* University Ranking Panel */}
       <div className="glass-panel p-6 rounded-3xl">
-         <h3 className="text-xl font-serif font-bold mb-6 flex items-center gap-2">
+         <h3 className="text-xl font-sans font-bold mb-6 flex items-center gap-2">
           <Building2 size={24} className="text-blue-400" /> Liga Universitaria
         </h3>
         <div className="space-y-4">
@@ -76,7 +76,7 @@ export default function Leaderboard({ leaderboardData, currentPlayerId }) {
           ))}
 
           {topUnis.length === 0 && (
-            <p className="text-gray-500 text-center italic py-4">Aún no hay instituciones registradas.</p>
+            <p className="text-gray-500 text-center py-4">Aún no hay instituciones registradas.</p>
           )}
         </div>
       </div>

@@ -108,14 +108,14 @@ io.on('connection', (socket) => {
 
     io.emit('gameStateUpdate', getClientGameState());
 
-    // Auto-reveal after 20 seconds
+    // Auto-reveal after 30 seconds
     setTimeout(() => {
       // check if it's still the same question phase
       if (gameState.phase === GAME_PHASES.QUESTION && gameState.currentQuestion.phrase === questions[gameState.currentQuestionIndex].phrase) {
         gameState.phase = GAME_PHASES.REVEAL;
         io.emit('gameStateUpdate', getClientGameState());
       }
-    }, 20000);
+    }, 30000);
   });
   
   socket.on('adminReveal', () => {
