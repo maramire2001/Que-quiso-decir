@@ -61,6 +61,8 @@ const gameState = {
   currentBracketRound: 0,
   bracketMatchups: [], // current round matchups [{p1, p2, winner}]
   bracketRounds: [], // all rounds [rounds of matchups]
+  demoMode: false, // Demo mode for presentations
+  demoPlayers: [], // Simulated players for demo
 };
 
 const players = {}; 
@@ -224,6 +226,29 @@ io.on('connection', (socket) => {
         }
       }
     }, 10000);
+
+    // Demo mode: auto-answer for demo players
+    if (gameState.demoMode && gameState.demoPlayers.length > 0) {
+      gameState.demoPlayers.forEach((demoPlayer, index) => {
+        const delay = 2000 + (index * 500); // Stagger answers
+        setTimeout(() => {
+          if (gameState.phase === GAME_PHASES.QUESTION && !demoPlayer.hasAnsweredThisRound) {
+            // Simulate answer (70% correct rate)
+            const isCorrect = Math.random() < 0.7;
+            const answer = isCorrect ? gameState.currentQuestion['Traducción simple'] : 'wrong_answer';
+            const timeMs = 2000 + Math.random() * 8000; // 2-10 seconds
+
+            demoPlayer.hasAnsweredThisRound = true;
+            const { points, streak, streakLevel } = calculateScore(timeMs, isCorrect, demoPlayer.streak, gameState.multiplier);
+            demoPlayer.score += points;
+            demoPlayer.streak = streak;
+
+            socket.emit('answerResult', { isCorrect, points, streak, streakLevel });
+            io.emit('leaderboardUpdate', calculateLeaderboard());
+          }
+        }, delay);
+      });
+    }
   });
       participants: gameState.bracketParticipants,
       rounds: gameState.bracketRounds,
@@ -299,6 +324,9 @@ io.on('connection', (socket) => {
     gameState.currentBracketRound = 0;
     gameState.bracketMatchups = [];
     gameState.bracketRounds = [];
+    // Reset demo
+    gameState.demoMode = false;
+    gameState.demoPlayers = [];
     io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
     io.emit('bracketUpdate', null);
@@ -350,6 +378,30 @@ io.on('connection', (socket) => {
     gameState.availableQuestionIndices = [...Array(questions.length).keys()];
     gameState.multiplier = 1;
     gameState.phase = GAME_PHASES.WAITING;
+    io.emit('gameStateUpdate', getClientGameState());
+  });
+
+  socket.on('toggleDemoMode', (enabled) => {
+    if (socket.id !== gameState.hostId) return;
+    gameState.demoMode = enabled;
+
+    if (enabled) {
+      // Create demo players
+      gameState.demoPlayers = createDemoPlayers(8);
+      // Add them to players object
+      gameState.demoPlayers.forEach(p => {
+        players[p.id] = p;
+      });
+      io.emit('demoPlayersAdded', gameState.demoPlayers);
+    } else {
+      // Remove demo players
+      gameState.demoPlayers.forEach(p => {
+        delete players[p.id];
+      });
+      gameState.demoPlayers = [];
+    }
+
+    io.emit('leaderboardUpdate', calculateLeaderboard());
     io.emit('gameStateUpdate', getClientGameState());
   });
 
@@ -526,12 +578,39 @@ io.on('connection', (socket) => {
     return participants;
   }
 
-  function calculateParticipantScore(participant) {
-    if (participant.type === 'player') {
-      return players[participant.members[0]]?.score || 0;
-    } else {
-      return participant.members.reduce((sum, pid) => sum + (players[pid]?.score || 0), 0);
+  function createDemoPlayers(count = 8) {
+    const demoNames = [
+      'Ana García', 'Carlos López', 'María Rodríguez', 'Juan Martínez',
+      'Laura Sánchez', 'Pedro González', 'Sofia Pérez', 'Diego Ramírez',
+      'Carmen Torres', 'Miguel Fernández', 'Isabel Ruiz', 'Antonio Díaz',
+      'Elena Moreno', 'José Álvarez', 'Cristina Jiménez', 'Francisco Muñoz'
+    ];
+
+    const universities = [
+      'Universidad Nacional', 'Pontificia Universidad', 'Instituto Tecnológico',
+      'Universidad Autónoma', 'Universidad Central', 'Instituto Superior'
+    ];
+
+    const faculties = [
+      'Ingeniería', 'Medicina', 'Derecho', 'Economía', 'Arquitectura',
+      'Ciencias Sociales', 'Humanidades', 'Ciencias Exactas'
+    ];
+
+    const players = [];
+    for (let i = 0; i < count; i++) {
+      const id = `demo_${i}`;
+      players.push({
+        id,
+        name: demoNames[i % demoNames.length],
+        uni: universities[i % universities.length],
+        faculty: faculties[i % faculties.length],
+        score: 0,
+        streak: 0,
+        hasAnsweredThisRound: false,
+        isDemo: true
+      });
     }
+    return players;
   }
 });
 

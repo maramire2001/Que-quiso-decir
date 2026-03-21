@@ -201,6 +201,10 @@ function App() {
       setTimeout(() => setBracketAnnouncement(null), 3500);
     }
 
+    function onDemoPlayersAdded(demoPlayers) {
+      // Demo players are added to leaderboard automatically via leaderboardUpdate
+    }
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('gameStateUpdate', onGameStateUpdate);
@@ -209,6 +213,7 @@ function App() {
     socket.on('universityOvertake', onUniversityOvertake);
     socket.on('bracketUpdate', onBracketUpdate);
     socket.on('bracketMessage', onBracketMessage);
+    socket.on('demoPlayersAdded', onDemoPlayersAdded);
 
     return () => {
       socket.off('connect', onConnect);
@@ -219,6 +224,7 @@ function App() {
       socket.off('universityOvertake', onUniversityOvertake);
       socket.off('bracketUpdate', onBracketUpdate);
       socket.off('bracketMessage', onBracketMessage);
+      socket.off('demoPlayersAdded', onDemoPlayersAdded);
     };
   }, []);
 

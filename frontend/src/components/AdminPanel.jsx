@@ -12,6 +12,7 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
   const [bracketMode, setBracketMode] = useState('individual');
   const [bracketSize, setBracketSize] = useState(0); // 0 = Auto
   const [teamAssignments, setTeamAssignments] = useState([]);
+  const [demoMode, setDemoMode] = useState(false);
   const isWaiting = gameState.phase === 'WAITING' || gameState.phase === 'END';
   const isQuestion = gameState.phase === 'QUESTION';
 
@@ -57,6 +58,20 @@ export default function AdminPanel({ gameState, leaderboard, bracketData, onStar
           <Eye size={16} /> {showQuestions ? 'Ocultar' : 'Ver'} Preguntas
         </button>
         <div className="flex items-center gap-4">
+          <button 
+            onClick={() => {
+              const newDemoMode = !demoMode;
+              setDemoMode(newDemoMode);
+              socket.emit('toggleDemoMode', newDemoMode);
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-bold transition-colors ${
+              demoMode 
+                ? 'bg-purple-600/30 text-purple-200 border-purple-500/50' 
+                : 'bg-gray-600/30 text-gray-400 border-gray-500/50 hover:bg-gray-600/50'
+            }`}
+          >
+            🎭 Demo Mode {demoMode ? 'ON' : 'OFF'}
+          </button>
           <button 
             onClick={onReset}
             className="text-red-400 hover:text-red-300 flex items-center gap-2 text-sm font-bold bg-white/5 px-3 py-1.5 rounded-lg border border-red-500/20"
